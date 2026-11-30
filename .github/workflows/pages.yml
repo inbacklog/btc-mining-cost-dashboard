@@ -7,6 +7,7 @@ on:
       - "docs/**"
       - "app.py"
       - "build_pages.py"
+      - "tests/test_build_pages.py"
       - "requirements.txt"
       - ".github/workflows/pages.yml"
   schedule:
@@ -41,10 +42,29 @@ jobs:
           python-version: "3.12"
           cache: pip
 
-      - name: Build daily dashboard
-        run: |
-          python -m pip install -r requirements.txt "pandas<3" "plotly>=6,<7" "streamlit<2"
-          python build_pages.py
+      - name: Install build dependencies
+        run: python -m pip install -r requirements.txt "pandas<3" "plotly>=6,<7" "streamlit<2"
+
+      - name: Test build recovery
+        run: python -m unittest discover -s tests
+
+      - name: Restore pinned browser runtime
+        uses: actions/cache@v5
+        id: runtime
+        with:
+          key: pages-runtime-${{ runner.os }}-${{ hashFiles('build_pages.py') }}
+          path: |
+            docs/generated/python
+            docs/generated/runtime
+            docs/generated/*.whl
+            docs/generated/wheels.json
+
+      - name: Build pinned browser runtime
+        if: steps.runtime.outputs.cache-hit != 'true'
+        run: python build_pages.py --part runtime
+
+      - name: Refresh dashboard and data
+        run: python build_pages.py --part dashboard
 
       - name: Upload static site
         id: upload

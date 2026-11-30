@@ -1,4 +1,5 @@
 """Bundle the desktop entry point and its browser-readable data for Pages."""
+import argparse
 import base64
 import hashlib
 import io
@@ -24,9 +25,20 @@ PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.6/full/"
 
 
 def download(url):
-    response = requests.get(url, timeout=(15, 100))
-    response.raise_for_status()
-    return response.content
+    for delay in (2, 4, 8, None):
+        try:
+            response = requests.get(url, timeout=(15, 100))
+            response.raise_for_status()
+            return response.content
+        except requests.HTTPError as error:
+            status = error.response.status_code
+            if delay is None or not (status in (408, 429) or 500 <= status < 600):
+                raise
+        except (requests.Timeout, requests.ConnectionError, requests.exceptions.ChunkedEncodingError):
+            if delay is None:
+                raise
+        print(f"Retrying {url} in {delay}s", flush=True)
+        time.sleep(delay)
 
 
 def bundle_python():
@@ -85,6 +97,9 @@ def bundle_runtime():
         (OUTPUT / dist["filename"]).write_bytes(wheel)
         wheels.append(dist["filename"])
     (OUTPUT / "wheels.json").write_text(json.dumps(wheels), encoding="utf-8")
+
+
+def copy_autorefresh():
     component = Path(importlib.util.find_spec("streamlit_autorefresh").origin).parent
     shutil.copytree(component / "frontend" / "build", OUTPUT / "autorefresh", dirs_exist_ok=True)
 
@@ -109,9 +124,18 @@ def write_snapshots():
     print(f"Mining observations through {mining.time.max():%Y-%m-%d}")
 
 
-if __name__ == "__main__":
+def build(part):
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    bundle_runtime()
-    bundle_python()
-    write_snapshots()
-    shutil.copyfile(ROOT / "app.py", OUTPUT / "app.py")
+    if part in ("all", "runtime"):
+        bundle_runtime()
+        bundle_python()
+    if part in ("all", "dashboard"):
+        write_snapshots()
+        copy_autorefresh()
+        shutil.copyfile(ROOT / "app.py", OUTPUT / "app.py")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--part", choices=("all", "runtime", "dashboard"), default="all")
+    build(parser.parse_args().part)
