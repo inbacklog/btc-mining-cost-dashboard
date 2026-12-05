@@ -11,7 +11,7 @@ try {
     env: {DASHBOARD_PAGES_ROOT: absolute("./")},
     requirements: ["pandas", "requests", ...wheels.map(name => absolute("generated/" + name))],
     files: {
-      "app.py": {url: absolute("generated/app.py")}
+      "app.py": {url: absolute("generated/app.py?load=" + Date.now())}
     },
     streamlitConfig: {"theme.base": "dark", "client.toolbarMode": "viewer"}
   }, document.getElementById("root"));

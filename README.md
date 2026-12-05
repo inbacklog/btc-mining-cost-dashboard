@@ -6,6 +6,8 @@ A Streamlit dashboard for comparing BTC market price with an estimated mining pr
 
 GitHub Actions is scheduled to refresh Yahoo Finance OHLCV snapshots (USD and EUR, daily, weekly and monthly) and mining metrics every six hours: 00:37, 06:37, 12:37 and 18:37 UTC. These are scheduled start times, not guaranteed publication times. The dashboard shows the latest available price and mining dates separately. Binance mode requests spot candles directly from its public market-data endpoint, subject to exchange availability. Mining data includes [Coin Metrics Community Data](https://github.com/coinmetrics/data) (CC BY-NC 4.0). A failed refresh leaves the last successful site available. For a local preview, install the Python requirements, run `python build_pages.py`, then `python -m http.server 8000 --directory docs` and open `http://localhost:8000/`.
 
+An open dashboard checks for a new snapshot every minute. **Refresh data** checks immediately; it does not trigger a new GitHub build.
+
 This project is intended for research and education. It is not financial advice.
 
 ## Features

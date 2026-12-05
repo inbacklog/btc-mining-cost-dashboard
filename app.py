@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 import os
 import sys
+import time
 from io import StringIO
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -161,14 +162,41 @@ def http_get_json(url: str, params: dict | None = None, timeout: int = 30):
     return response.json()
 
 
-def read_pages_snapshot(name: str, days: int | None) -> pd.DataFrame:
-    response = requests.get(urljoin(PAGES_ROOT, "generated/" + name + ".csv"), timeout=30)
+def read_pages_snapshot(name: str, days: int | None, revision: str) -> pd.DataFrame:
+    response = requests.get(urljoin(PAGES_ROOT, "generated/" + name + ".csv"), params={"v": revision}, timeout=30)
     response.raise_for_status()
     data = pd.read_csv(StringIO(response.text))
     data["time"] = pd.to_datetime(data["time"], utc=True)
     if days is not None:
         data = data[data.time >= data.time.max() - pd.Timedelta(days=days)]
     return data.reset_index(drop=True)
+
+
+if BROWSER:
+    @st.fragment(run_every=60)
+    def pages_refresh_control():
+        manual = st.button("Refresh data", icon=":material/refresh:", help="Check for a newer published dataset")
+        state = st.session_state
+        if not manual and time.monotonic() - state.get("pages_checked_at", float("-inf")) < 45:
+            return
+        state.pages_checked_at = time.monotonic()
+        try:
+            response = requests.get(urljoin(PAGES_ROOT, "generated/snapshot.json"),
+                                    params={"check": str(time.time_ns())}, timeout=10)
+            response.raise_for_status()
+            revision = response.json()["revision"]
+            if not isinstance(revision, str) or len(revision) != 64 or any(c not in "0123456789abcdef" for c in revision):
+                raise ValueError("Invalid snapshot revision")
+        except (requests.RequestException, ValueError, KeyError, TypeError):
+            st.caption("Update check unavailable. Will retry automatically.")
+            return
+        previous = state.get("pages_revision")
+        state.pages_revision = revision
+        if previous != revision or state.get("pages_retry_fetch", False):
+            state.pages_retry_fetch = False
+            st.rerun()
+        if manual:
+            st.toast("Already showing the latest published data.")
 
 
 @st.cache_data(ttl=60, show_spinner=False)
@@ -214,9 +242,9 @@ def fetch_binance_klines(symbol: str, interval: str, start_ms: int, end_ms: int,
 
 
 @st.cache_data(ttl=10 * 60, show_spinner=False)
-def fetch_yahoo_price(ticker: str, interval: str, days: int | None) -> pd.DataFrame:
+def fetch_yahoo_price(ticker: str, interval: str, days: int | None, revision: str = "") -> pd.DataFrame:
     if BROWSER:
-        return read_pages_snapshot(f"{ticker}-{interval}", days)
+        return read_pages_snapshot(f"{ticker}-{interval}", days, revision)
     import yfinance as yf
 
     period = "max" if days is None else f"{max(days, 1)}d"
@@ -401,7 +429,7 @@ def normalize_hashrate_to_ths(df: pd.DataFrame, col: str = "hash-rate") -> pd.Da
 
 
 @st.cache_data(ttl=6 * 60 * 60, show_spinner=False)
-def build_mining_cost_data(days: int | None) -> pd.DataFrame:
+def build_mining_cost_data(days: int | None, revision: str = "") -> pd.DataFrame:
     """Build daily mining raw data.
 
     v10 uses Coin Metrics Community metrics first because it gives a long daily
@@ -409,7 +437,7 @@ def build_mining_cost_data(days: int | None) -> pd.DataFrame:
     retained only as a fallback.
     """
     if BROWSER:
-        return read_pages_snapshot("mining", days)
+        return read_pages_snapshot("mining", days, revision)
     start_date = "2013-01-01" if days is None else (pd.Timestamp.now(tz="UTC") - pd.Timedelta(days=max(days, 30))).strftime("%Y-%m-%d")
 
     # Primary: Coin Metrics Community API.
@@ -1267,6 +1295,10 @@ def main():
             st.markdown(f"[Downloads and project information]({urljoin(PAGES_ROOT, 'project.html')})")
 
     # Price data
+    revision = ""
+    if BROWSER:
+        pages_refresh_control()
+        revision = st.session_state.get("pages_revision", "")
     try:
         if price_source.startswith("Binance"):
             start, end = get_start_end(days, symbol)
@@ -1274,8 +1306,10 @@ def main():
             max_candles = 80_000 if interval in ["1d", "1w"] else 30_000
             price = fetch_binance_klines(symbol, interval, to_ms(start), to_ms(end), max_candles=max_candles)
         else:
-            price = fetch_yahoo_price(symbol, interval, days)
+            price = fetch_yahoo_price(symbol, interval, days, revision)
     except Exception as exc:
+        if BROWSER:
+            st.session_state.pages_retry_fetch = True
         st.error(f"Could not fetch price data: {exc}")
         st.stop()
 
@@ -1289,8 +1323,10 @@ def main():
 
     # Mining cost data, normally daily. Use same days as price lookback.
     try:
-        mining_raw = build_mining_cost_data(days)
+        mining_raw = build_mining_cost_data(days, revision)
     except Exception as exc:
+        if BROWSER:
+            st.session_state.pages_retry_fetch = True
         st.warning(f"Could not fetch mining-cost data: {exc}")
         mining_raw = pd.DataFrame()
 

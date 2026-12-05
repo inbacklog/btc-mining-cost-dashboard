@@ -105,6 +105,7 @@ def copy_autorefresh():
 
 
 def write_snapshots():
+    files = []
     today = pd.Timestamp.now(tz="UTC").normalize()
     for ticker in ["BTC-USD", "BTC-EUR"]:
         for interval, max_age in [("1d", 4), ("1wk", 10), ("1mo", 35)]:
@@ -116,12 +117,23 @@ def write_snapshots():
                 time.sleep(2 ** attempt)
             else:
                 raise ValueError(f"Incomplete Yahoo snapshot for {ticker} {interval}")
-            prices.to_csv(OUTPUT / f"{ticker}-{interval}.csv", index=False)
+            path = OUTPUT / f"{ticker}-{interval}.csv"
+            prices.to_csv(path, index=False)
+            files.append(path)
     mining = build_mining_cost_data(None)
     if len(mining) < 3650 or today - mining.time.max() > pd.Timedelta(days=7):
         raise ValueError("Incomplete mining history")
     mining.to_csv(OUTPUT / "mining.csv", index=False)
+    files.append(OUTPUT / "mining.csv")
+    (OUTPUT / "snapshot.json").write_text(json.dumps({"revision": snapshot_revision(files)}), encoding="utf-8")
     print(f"Mining observations through {mining.time.max():%Y-%m-%d}")
+
+
+def snapshot_revision(files):
+    digest = hashlib.sha256()
+    for path in sorted(files):
+        digest.update(path.name.encode("ascii") + b"\0" + hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
 
 
 def build(part):
