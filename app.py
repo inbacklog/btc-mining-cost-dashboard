@@ -1263,7 +1263,7 @@ def main():
         st.divider()
         render_support_box()
         if BROWSER:
-            st.caption("GitHub Pages updates Yahoo candles and mining data daily. Binance candles come from the exchange.")
+            st.caption("Yahoo and mining snapshots are scheduled to refresh every 6 hours (UTC). Binance candles come from the exchange.")
             st.markdown(f"[Downloads and project information]({urljoin(PAGES_ROOT, 'project.html')})")
 
     # Price data

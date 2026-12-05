@@ -11,7 +11,7 @@ on:
       - "requirements.txt"
       - ".github/workflows/pages.yml"
   schedule:
-    - cron: "37 8 * * *"
+    - cron: "37 */6 * * *"
   workflow_dispatch:
 
 permissions:
@@ -20,7 +20,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
