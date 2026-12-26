@@ -1214,7 +1214,8 @@ Most public BTC production-cost charts usually show BTC price versus one or two 
             st.write("No cost data available.")
 
 def main():
-    st.set_page_config(page_title="BTC price vs mining cost", layout="wide")
+    title = "Bitcoin Price vs. Estimated Mining Cost | BTC Dashboard" if PAGES_ROOT else "BTC price vs mining cost"
+    st.set_page_config(page_title=title, layout="wide")
     st.title("BTC price vs estimated mining production cost")
     st.caption("Research dashboard for BTC price, mining-cost estimates, market structure, and cycle context.")
 
