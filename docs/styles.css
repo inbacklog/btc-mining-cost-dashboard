@@ -390,10 +390,10 @@ h3 {
 
 .support-option {
   display: grid;
-  grid-template-columns: 132px 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 24px;
   align-items: center;
-  padding: 20px;
+  padding: 10px 20px;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -401,10 +401,15 @@ h3 {
 
 .support-option img {
   display: block;
-  width: 132px;
-  height: 132px;
+  width: 160px;
+  height: 160px;
   object-fit: contain;
   background: #fff;
+}
+
+/* This QR is cropped to its outer modules, unlike the other three. */
+.support-option img[src$="buymeacoffee-qr.png"] {
+  padding: 14px;
 }
 
 .support-option code {
@@ -425,6 +430,7 @@ h3 {
 }
 
 .copy-button {
+  width: min(148px, 100%);
   min-height: 38px;
   padding: 0 14px;
   border: 1px solid #4f5d69;
@@ -525,13 +531,7 @@ footer strong {
   }
 
   .support-option {
-    grid-template-columns: 96px 1fr;
     gap: 16px;
-  }
-
-  .support-option img {
-    width: 96px;
-    height: 96px;
   }
 
   footer {
@@ -552,11 +552,7 @@ footer strong {
 
   .support-option {
     grid-template-columns: 1fr;
-  }
-
-  .support-option img {
-    width: 128px;
-    height: 128px;
+    padding-block: 20px;
   }
 }
 
