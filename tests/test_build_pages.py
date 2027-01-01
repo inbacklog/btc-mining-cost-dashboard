@@ -16,6 +16,32 @@ def response(status, content=b""):
     return result
 
 
+class SupportTests(unittest.TestCase):
+    def test_sidebar_and_project_share_addresses_and_qr_files(self):
+        project = (pages.ROOT / "docs" / "project.html").read_text(encoding="utf-8")
+        addresses = [app.LIGHTNING_ADDRESS, app.BITCOIN_ONCHAIN_ADDRESS, app.USDB_SPARK_ADDRESS]
+        links = [app.BUY_ME_A_COFFEE_URL, f"bitcoin:{app.BITCOIN_ONCHAIN_ADDRESS}"]
+        files = ["buymeacoffee-qr.png", "lightning-qr.png", "bitcoin-onchain-qr.png", "usdb-spark-qr.png"]
+        for address in addresses:
+            self.assertIn(f">{address}</code>", project)
+        for url in links:
+            self.assertIn(f'href="{url}"', project)
+        for filename in files:
+            self.assertIn(f'src="assets/{filename}"', project)
+            self.assertEqual((app.SUPPORT_ASSETS_DIR / filename).read_bytes(),
+                             (pages.ROOT / "docs" / "assets" / filename).read_bytes())
+
+        root = "https://example.test/dashboard/"
+        for browser in (False, True):
+            with self.subTest(browser=browser), patch.object(app, "BROWSER", browser), \
+                    patch.object(app, "PAGES_ROOT", root), patch.object(app, "st") as st:
+                app.render_support_box()
+                self.assertEqual([call.args[0] for call in st.code.call_args_list], addresses)
+                self.assertEqual([call.args[1] for call in st.link_button.call_args_list], links)
+                expected = [root + "assets/" + f if browser else str(app.SUPPORT_ASSETS_DIR / f) for f in files]
+                self.assertEqual([call.args[0] for call in st.image.call_args_list], expected)
+
+
 class DownloadTests(unittest.TestCase):
     @patch("build_pages.time.sleep")
     @patch("build_pages.requests.get")

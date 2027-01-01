@@ -1,5 +1,3 @@
-const copyButton = document.querySelector("[data-copy]");
-
 function copyWithFallback(text) {
   const textArea = document.createElement("textarea");
   textArea.value = text;
@@ -9,17 +7,20 @@ function copyWithFallback(text) {
   document.body.appendChild(textArea);
   textArea.select();
 
-  const copied = document.execCommand("copy");
-  textArea.remove();
-
-  if (!copied) {
-    throw new Error("Clipboard copy was unavailable");
+  try {
+    if (!document.execCommand("copy")) {
+      throw new Error("Clipboard copy was unavailable");
+    }
+  } finally {
+    textArea.remove();
   }
 }
 
-if (copyButton) {
+for (const copyButton of document.querySelectorAll("[data-copy]")) {
+  const addressElement = document.getElementById(copyButton.dataset.copy);
+  let reset;
   copyButton.addEventListener("click", async () => {
-    const address = copyButton.dataset.copy;
+    const address = addressElement.textContent;
 
     try {
       if (navigator.clipboard?.writeText) {
@@ -34,13 +35,14 @@ if (copyButton) {
 
       copyButton.textContent = "Copied";
     } catch {
-      const addressElement = document.querySelector("#lightning-address");
-      const selection = window.getSelection();
+      const selection = globalThis.getSelection();
       const range = document.createRange();
       range.selectNodeContents(addressElement);
       selection.removeAllRanges();
       selection.addRange(range);
       copyButton.textContent = "Address selected";
     }
+    clearTimeout(reset);
+    reset = setTimeout(() => { copyButton.textContent = "Copy address"; }, 2500);
   });
 }

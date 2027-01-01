@@ -411,8 +411,17 @@ h3 {
   display: block;
   max-width: 100%;
   overflow-wrap: anywhere;
+  user-select: all;
   margin-bottom: 14px;
   font-size: 12px;
+}
+
+.support-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  font-size: 13px;
 }
 
 .copy-button {
